@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🌍 world days · favorites · analytics</title>
+  <!-- Firebase SDK (modular) -->
+  <script type="module" src="https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js"></script>
+  <script type="module" src="https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js"></script>
+  <!-- Chart.js for pie chart -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..800;1,14..32,400..800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background: #f2f9fc;
+      background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDQwIDQwIj48cGF0aCBkPSJNMjAgMjBhMTAgMTAgMCAwIDEgMjAgMCAxMCAxMCAwIDAgMS0yMCAweiIgZmlsbD0iI2UyZTJlMiIgb3BhY2l0eT0iMC4yIi8+PC9zdmc+');
+      font-family: 'Inter', sans-serif;
+      padding: 0 1rem 2rem;
+    }
+    .navbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      justify-content: center;
+      margin: 1.5rem 0 1rem;
+    }
+    .nav-btn {
+      background: #fff;
+      border: 3px solid black;
+      border-radius: 60px;
+      padding: 0.8rem 2rem;
+      font-weight: 700;
+      font-size: 1.2rem;
+      cursor: pointer;
+      box-shadow: 6px 6px 0 black;
+      transition: 0.1s;
+    }
+    .nav-btn.active {
+      background: #facc15;
+      transform: translate(-2px,-2px);
+      box-shadow: 10px 10px 0 black;
+    }
+    .nav-btn:hover {
+      background: #ffe070;
+    }
+    .page {
+      display: none;
+      max-width: 1400px;
+      margin: 2rem auto;
+    }
+    .page.active {
+      display: block;
+    }
+
+    /* ----- calendar grid (same style) ----- */
+    .month-block {
+      margin-bottom: 3rem;
+      background: rgba(255,255,255,0.7);
+      backdrop-filter: blur(2px);
+      padding: 2rem 1.5rem;
+      border: 2px solid #022b49;
+      border-radius: 40px;
+      box-shadow: 12px 12px 0 #112b41;
+    }
+    .month-header {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 1rem 2rem;
+      margin-bottom: 2rem;
+    }
+    .month-name {
+      font-size: clamp(2rem,5vw,3rem);
+      font-weight: 800;
+      background: #facc15;
+      padding: 0.2rem 2rem;
+      border-radius: 60px;
+      border: 3px solid black;
+      box-shadow: 6px 6px 0 black;
+    }
+    .month-days {
+      font-size: 1.5rem;
+      font-weight: 700;
+      background: #1d4e7c;
+      color: white;
+      padding: 0.2rem 1.5rem;
+      border-radius: 40px;
+      border: 2px solid black;
+    }
+    .day-cards {
+      display: grid;
+      grid-template-columns: repeat(4,1fr);
+      gap: 1.2rem;
+    }
+    .day-item {
+      background: white;
+      border: 2px solid #111;
+      border-radius: 24px;
+      padding: 1rem 0.8rem;
+      box-shadow: 6px 6px 0 black;
+      border-top: 5px solid #ffbb2e;
+    }
+    .day-date {
+      font-size: 1.6rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 2px dashed #aaa;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+    }
+    .day-num {
+      background: #facc15;
+      padding: 0.2rem 1rem;
+      border-radius: 40px;
+      border: 2px solid black;
+    }
+    .celeb-title {
+      font-weight: 700;
+      background: #fef9e4;
+      padding: 8px;
+      border-radius: 30px;
+      border: 1.5px solid black;
+      text-align: center;
+      font-size: 1rem;
+    }
+    @media (max-width: 1000px) { .day-cards { grid-template-columns: repeat(3,1fr); } }
+    @media (max-width: 700px) { .day-cards { grid-template-columns: repeat(2,1fr); } }
+    @media (max-width: 480px) { .day-cards { grid-template-columns: 1fr; } }
+
+    /* ----- form & cards ----- */
+    .form-card {
+      background: white;
+      border: 3px solid black;
+      border-radius: 40px;
+      padding: 2rem;
+      max-width: 700px;
+      margin: 2rem auto;
+      box-shadow: 14px 14px 0 black;
+    }
+    .form-group {
+      margin-bottom: 1.5rem;
+    }
+    label {
+      font-weight: 700;
+      display: block;
+      margin-bottom: 0.5rem;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 1rem;
+      border: 2px solid black;
+      border-radius: 30px;
+      font-family: 'Inter', sans-serif;
+      font-size: 1rem;
+    }
+    select[multiple] {
+      height: 150px;
+      overflow-y: auto;
+    }
+    .submit-btn {
+      background: #facc15;
+      border: 3px solid black;
+      border-radius: 60px;
+      padding: 1rem 3rem;
+      font-weight: 800;
+      font-size: 1.2rem;
+      cursor: pointer;
+      box-shadow: 6px 6px 0 black;
+      width: 100%;
+    }
+    .favorite-item {
+      background: white;
+      border: 2px solid black;
+      border-radius: 30px;
+      padding: 1rem;
+      margin: 1rem 0;
+      box-shadow: 6px 6px 0 black;
+    }
+    .chart-container {
+      max-width: 500px;
+      margin: 2rem auto;
+      background: white;
+      border: 3px solid black;
+      border-radius: 40px;
+      padding: 1.5rem;
+      box-shadow: 12px 12px 0 black;
+    }
+    .comment-box {
+      background: white;
+      border: 2px solid black;
+      border-radius: 30px;
+      padding: 1rem;
+      margin: 1rem 0;
+    }
+    .modal {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+    }
+    .modal-content {
+      background: white;
+      padding: 2.5rem;
+      border-radius: 40px;
+      border: 4px solid black;
+      text-align: center;
+      max-width: 400px;
+      box-shadow: 16px 16px 0 black;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <!-- navigation -->
+  <div class="navbar">
+    <button class="nav-btn active" id="navCalendar">📅 Calendar</button>
+    <button class="nav-btn" id="navFavorite">⭐ Add Favorite</button>
+    <button class="nav-btn" id="navDashboard">📊 Dashboard</button>
+    <button class="nav-btn" id="navComments">💬 Comments</button>
+  </div>
+
+  <!-- page: calendar (loaded from firestore) -->
+  <div id="calendarPage" class="page active">
+    <div class="header" style="text-align:center; margin-bottom:2rem;">
+      <h1 style="font-size:clamp(2rem,6vw,3.5rem);">🗓️ WORLD DAYS</h1>
+      <p style="background:#fffbe6; padding:0.5rem 2rem; border-radius:60px; border:2px solid black; display:inline-block;">from firebase · 365 celebrations</p>
+    </div>
+    <div id="calendarRoot" class="calendar-grid"></div>
+  </div>
+
+  <!-- page: submit favorite -->
+  <div id="favoritePage" class="page">
+    <div class="form-card">
+      <h2 style="font-size:2rem; margin-bottom:1.5rem;">✨ Pick your favorites</h2>
+      <div class="form-group">
+        <label>Your name *</label>
+        <input type="text" id="favName" placeholder="e.g. John" required>
+      </div>
+      <div class="form-group">
+        <label>Email *</label>
+        <input type="email" id="favEmail" placeholder="john@example.com" required>
+      </div>
+      <div class="form-group">
+        <label>Select favorite festive(s) (multi allowed) *</label>
+        <select id="favSelect" multiple size="8" required></select>
+        <p style="font-size:0.9rem; margin-top:0.3rem;">Ctrl/Cmd + click to select multiple</p>
+      </div>
+      <button class="submit-btn" id="submitFavorite">💾 Save my favorites</button>
+    </div>
+  </div>
+
+  <!-- page: dashboard (favorites + pie chart) -->
+  <div id="dashboardPage" class="page">
+    <div style="text-align:center; margin-bottom:2rem;">
+      <h2 style="font-size:2.5rem;">📊 favorite statistics</h2>
+    </div>
+    <div class="chart-container">
+      <canvas id="favPieChart" width="400" height="400"></canvas>
+    </div>
+    <div id="favoritesList" style="max-width:800px; margin:2rem auto;"></div>
+  </div>
+
+  <!-- page: comments -->
+  <div id="commentsPage" class="page">
+    <div class="form-card">
+      <h2>💬 suggestions / comments</h2>
+      <div class="form-group">
+        <label>Name</label>
+        <input type="text" id="commentName" placeholder="your name">
+      </div>
+      <div class="form-group">
+        <label>Comment *</label>
+        <textarea id="commentText" rows="3" placeholder="your feedback..."></textarea>
+      </div>
+      <button class="submit-btn" id="submitComment">Post comment</button>
+    </div>
+    <div id="commentsList" style="max-width:800px; margin:2rem auto;"></div>
+  </div>
+
+  <!-- modal thank you -->
+  <div id="thankModal" class="modal hidden">
+    <div class="modal-content">
+      <div style="font-size:4rem;">🎉</div>
+      <h2 style="margin:1rem 0;">Thank you!</h2>
+      <p>Your submission is received.</p>
+      <button class="submit-btn" style="margin-top:1.5rem;" id="closeModal">close</button>
+    </div>
+  </div>
+
+  <script type="module">
+    // ----- FIREBASE INIT (your config) -----
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDd9g0QY_eKZnVHwdyolZDYmni69LQbjaE",
+      authDomain: "internationalcalenderfestive.firebaseapp.com",
+      projectId: "internationalcalenderfestive",
+      storageBucket: "internationalcalenderfestive.firebasestorage.app",
+      messagingSenderId: "977443754894",
+      appId: "1:977443754894:web:d6017b0c28daebf07f0adf",
+      measurementId: "G-RG45QD3BH2"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // ---------- GLOBAL DATA ----------
+    let calendarDays = []; // will be filled from firestore
+    let favorites = [];
+    let comments = [];
+
+    // months info
+    const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    const monthDays = [31,28,31,30,31,30,31,31,30,31,30,31];
+
+    // ---------- CALENDAR COLLECTION (populate once if empty) ----------
+    async function initCalendarData() {
+      const calQuery = query(collection(db, "calendar"));
+      const snapshot = await getDocs(calQuery);
+      if (snapshot.empty) {
+        // generate default 365 entries (simplified)
+        const defaultDays = [
+          [0,1,"New Year's Day"], [0,4,"World Braille Day"], [0,6,"Epiphany"], [0,10,"World Hindi Day"],
+          [1,2,"World Wetlands Day"], [1,4,"World Cancer Day"], [1,14,"Valentine's Day"], [1,21,"Mother Language Day"],
+          [2,8,"Women's Day"], [2,14,"Pi Day"], [2,20,"Happiness Day"], [2,21,"Poetry Day"], [2,22,"Water Day"],
+          [3,2,"Autism Day"], [3,7,"Health Day"], [3,22,"Earth Day"], [4,1,"Labour Day"], [4,12,"Nurses Day"],
+          [5,5,"Environment Day"], [5,8,"Oceans Day"], [6,4,"US Independence"], [6,11,"Population Day"],
+          [7,9,"Indigenous Day"], [7,15,"India Independence"], [8,8,"Literacy Day"], [8,21,"Peace Day"],
+          [9,2,"Gandhi Jayanti"], [9,5,"Teachers' Day"], [9,10,"Mental Health"], [10,1,"All Saints"], [10,13,"Kindness Day"],
+          [11,1,"AIDS Day"], [11,3,"Disabilities Day"], [11,25,"Christmas Day"], [11,31,"New Year's Eve"]
+        ];
+        // fill missing days with generic
+        for (let m=0; m<12; m++) {
+          for (let d=1; d<=monthDays[m]; d++) {
+            let found = defaultDays.find(x => x[0]===m && x[1]===d);
+            let title = found ? found[2] : "International Day";
+            await addDoc(collection(db, "calendar"), { month: m, day: d, title, desc: "Celebrate this day!" });
+          }
+        }
+        console.log("calendar seeded");
+      }
+      // realtime listener
+      onSnapshot(collection(db, "calendar"), (snap) => {
+        calendarDays = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        renderCalendar();
+        populateFavoriteSelect();
+      });
+    }
+
+    // ---------- FAVORITES (realtime) ----------
+    function loadFavorites() {
+      onSnapshot(collection(db, "favorites"), (snap) => {
+        favorites = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        renderFavoritesList();
+        renderPieChart();
+      });
+    }
+
+    // ---------- COMMENTS (realtime) ----------
+    function loadComments() {
+      onSnapshot(query(collection(db, "comments"), orderBy("timestamp", "desc")), (snap) => {
+        comments = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        renderCommentsList();
+      });
+    }
+
+    // ---------- RENDER CALENDAR ----------
+    function renderCalendar() {
+      const root = document.getElementById('calendarRoot');
+      if (!root) return;
+      root.innerHTML = '';
+      for (let m=0; m<12; m++) {
+        const block = document.createElement('div');
+        block.className = 'month-block';
+        block.innerHTML = `<div class="month-header"><span class="month-name">${monthNames[m]}</span><span class="month-days">${monthDays[m]} days</span></div>`;
+        const grid = document.createElement('div');
+        grid.className = 'day-cards';
+        for (let d=1; d<=monthDays[m]; d++) {
+          const dayData = calendarDays.find(c => c.month === m && c.day === d);
+          const title = dayData ? dayData.title : 'International Day';
+          const desc = dayData ? dayData.desc : 'global celebration';
+          const card = document.createElement('div');
+          card.className = 'day-item';
+          card.innerHTML = `
+            <div class="day-date"><span class="day-num">${d}</span><span>${monthNames[m].substring(0,3)}</span></div>
+            <div class="celeb-title">${title}</div>
+            <div style="font-size:0.85rem; margin-top:4px;">${desc}</div>
+          `;
+          grid.appendChild(card);
+        }
+        block.appendChild(grid);
+        root.appendChild(block);
+      }
+    }
+
+    // populate multi-select with calendar days
+    function populateFavoriteSelect() {
+      const sel = document.getElementById('favSelect');
+      if (!sel) return;
+      sel.innerHTML = '';
+      calendarDays.sort((a,b) => a.month - b.month || a.day - b.day).forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = `${c.month+1}|${c.day}|${c.title}`;  // encode
+        opt.textContent = `${monthNames[c.month]} ${c.day} – ${c.title}`;
+        sel.appendChild(opt);
+      });
+    }
+
+    // ---------- SUBMIT FAVORITE ----------
+    document.getElementById('submitFavorite')?.addEventListener('click', async () => {
+      const name = document.getElementById('favName').value.trim();
+      const email = document.getElementById('favEmail').value.trim();
+      const selects = Array.from(document.getElementById('favSelect').selectedOptions).map(o => o.value);
+      if (!name || !email || selects.length === 0) {
+        alert('Please fill name, email and select at least one favorite');
+        return;
+      }
+      // parse selected values
+      const favoritesList = selects.map(s => {
+        const [m,d,ttl] = s.split('|');
+        return { month: parseInt(m)-1, day: parseInt(d), title: ttl };
+      });
+      try {
+        await addDoc(collection(db, "favorites"), {
+          name,
+          email,
+          favorites: favoritesList,
+          timestamp: new Date()
+        });
+        document.getElementById('favName').value = '';
+        document.getElementById('favEmail').value = '';
+        document.getElementById('favSelect').selectedIndex = -1;
+        document.getElementById('thankModal').classList.remove('hidden');
+      } catch (e) { alert('Error: '+e.message); }
+    });
+
+    // close modal
+    document.getElementById('closeModal')?.addEventListener('click', () => {
+      document.getElementById('thankModal').classList.add('hidden');
+    });
+
+    // ---------- RENDER FAVORITES LIST (dashboard) ----------
+    function renderFavoritesList() {
+      const container = document.getElementById('favoritesList');
+      if (!container) return;
+      container.innerHTML = '<h3 style="margin:2rem 0 1rem;">📋 Users favorites</h3>';
+      favorites.forEach(f => {
+        const div = document.createElement('div');
+        div.className = 'favorite-item';
+        let favTitles = f.favorites.map(fv => fv.title).join(', ');
+        div.innerHTML = `<strong>${f.name}</strong> (${f.email})<br>⭐ ${favTitles}`;
+        container.appendChild(div);
+      });
+    }
+
+    // ---------- PIE CHART (most popular festive) ----------
+    function renderPieChart() {
+      const ctx = document.getElementById('favPieChart')?.getContext('2d');
+      if (!ctx) return;
+      // count titles
+      const counts = new Map();
+      favorites.forEach(f => {
+        (f.favorites || []).forEach(fv => {
+          const key = fv.title;
+          counts.set(key, (counts.get(key) || 0) + 1);
+        });
+      });
+      if (counts.size === 0) {
+        ctx.canvas.parentNode.innerHTML = '<p style="text-align:center;">No favorite data yet</p>';
+        return;
+      }
+      const sorted = Array.from(counts.entries()).sort((a,b) => b[1] - a[1]).slice(0, 8); // top 8
+      const labels = sorted.map(s => s[0]);
+      const values = sorted.map(s => s[1]);
+
+      // destroy existing chart if any
+      let existing = Chart.getChart(ctx.canvas);
+      if (existing) existing.destroy();
+
+      new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: labels,
+          datasets: [{
+            data: values,
+            backgroundColor: ['#facc15','#ff8c42','#d44e00','#3b82f6','#10b981','#8b5cf6','#ec4899','#64748b']
+          }]
+        },
+        options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+      });
+    }
+
+    // ---------- COMMENTS ----------
+    document.getElementById('submitComment')?.addEventListener('click', async () => {
+      const name = document.getElementById('commentName').value.trim() || 'Anonymous';
+      const text = document.getElementById('commentText').value.trim();
+      if (!text) return alert('Comment cannot be empty');
+      await addDoc(collection(db, "comments"), {
+        name,
+        comment: text,
+        timestamp: new Date()
+      });
+      document.getElementById('commentName').value = '';
+      document.getElementById('commentText').value = '';
+      document.getElementById('thankModal').classList.remove('hidden');
+    });
+
+    function renderCommentsList() {
+      const container = document.getElementById('commentsList');
+      if (!container) return;
+      container.innerHTML = '<h3>💬 recent comments</h3>';
+      comments.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'comment-box';
+        div.innerHTML = `<strong>${c.name}</strong> <span style="color:gray;">(${c.timestamp?.toDate().toLocaleString() || ''})</span><br>${c.comment}`;
+        container.appendChild(div);
+      });
+    }
+
+    // ---------- NAVIGATION ----------
+    function showPage(pageId) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById(pageId).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (pageId === 'calendarPage') document.getElementById('navCalendar').classList.add('active');
+      if (pageId === 'favoritePage') document.getElementById('navFavorite').classList.add('active');
+      if (pageId === 'dashboardPage') document.getElementById('navDashboard').classList.add('active');
+      if (pageId === 'commentsPage') document.getElementById('navComments').classList.add('active');
+      if (pageId === 'dashboardPage') { renderFavoritesList(); renderPieChart(); }
+    }
+
+    document.getElementById('navCalendar').addEventListener('click', () => showPage('calendarPage'));
+    document.getElementById('navFavorite').addEventListener('click', () => showPage('favoritePage'));
+    document.getElementById('navDashboard').addEventListener('click', () => showPage('dashboardPage'));
+    document.getElementById('navComments').addEventListener('click', () => showPage('commentsPage'));
+
+    // ---------- INIT ----------
+    initCalendarData();
+    loadFavorites();
+    loadComments();
+
+    // hide modal when clicking outside?
+    window.addEventListener('click', (e) => {
+      if (e.target.classList.contains('modal')) {
+        document.getElementById('thankModal').classList.add('hidden');
+      }
+    });
+  </script>
+</body>
+</html>
